@@ -49,17 +49,9 @@ Measured on an Intel i9-13900HX laptop, no GPU, Docker limited to 4 CPUs and 6 G
 camera motion 19 ms, tracker 2 ms. The tracker container used about 130 MB when idle
 after a job.
 
-## Three ID switches (sequence 13, images in `docs/id_switches/`)
-
-| Image | What happened | Line responsible |
-|---|---|---|
-| `frame104_person32` | Small, distant person missed for 2 frames; prediction no longer overlaps (IoU 0.0). A neighbour's track takes the box | `match.py`: `overlap >= min_iou` |
-| `frame141_person64` | Prediction was right (IoU 0.95) but the track was given a different box (IoU 0.31) so that two pairs could be made instead of one | `match.py`: forbidden pairs cost `FORBIDDEN`, so pair count beats overlap |
-| `frame361_person47` | Out of view for 8.6 s, returns with a new ID | `tracker.py`: deleted after `max_age_s` (3 s) |
-
-A target hidden for 2 s is remembered (limit 3 s) and coasts on its last velocity. It
-keeps its ID only if the prediction still overlaps it when it returns, which for small
-or turning targets it often does not.
+A target hidden for 2 s is remembered (limit 3 s), and keeps its ID only if the
+prediction still overlaps it on return. Three ID switches, with images and the line of
+logic behind each: [docs/id_switches](docs/id_switches/README.md).
 
 ## One decision and what it cost
 
