@@ -46,7 +46,7 @@ def run(job_id, src):
 @app.get("/health")
 def health():
     return {"version": VERSION, "ready": True,
-            "waiting_jobs": sum(j["status"] == "queued" for j in jobs.values())}
+            "waiting_jobs": sum(j["status"] == "queued" for j in list(jobs.values()))}
 
 
 @app.post("/track", status_code=202)

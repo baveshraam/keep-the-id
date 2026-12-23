@@ -11,6 +11,9 @@ from tracker.cmc import CameraMotion
 MAX_SECONDS = 20
 MAX_SIDE = 1280
 MAX_FPS = 30
+# Real video containers only. A playlist (HLS, DASH, concat) is a text file that
+# points elsewhere, and ffmpeg would follow it to files on this server.
+CONTAINERS = {"mov", "matroska", "avi", "mpegts", "mpeg", "flv", "asf", "ogg"}
 # YOLOX scores sit far lower than the MOT17 FRCNN scores used for tuning,
 # so only the score threshold differs from the frozen evaluation settings.
 CONFIG = Config(min_score=0.35)
@@ -28,7 +31,7 @@ def probe(path):
                        capture_output=True, text=True, timeout=60)
     info = dict(line.split("=", 1) for line in r.stdout.splitlines() if "=" in line)
     name = info.get("format_name", "")
-    if r.returncode or info.get("codec_type") != "video" or "image2" in name or name.endswith("_pipe"):
+    if r.returncode or info.get("codec_type") != "video" or not CONTAINERS & set(name.split(",")):
         raise BadInput("This file is not a video we can read. Upload an MP4, MOV, WebM or AVI clip.")
     try:
         seconds = float(info["duration"])
