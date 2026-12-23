@@ -29,3 +29,16 @@ Camera correction, same frozen settings, tune pair:
 |---|---|---|
 | 02 (still) | 42.45 -> 42.26 | 47 -> 50 |
 | 10 (moving) | 45.48 -> 50.73 | 266 -> 207 |
+
+## Tried and rejected: maximise total overlap instead of pair count
+
+Looking at one test-sequence ID switch showed the matcher breaking a 0.95-overlap
+pair to make two weak ones. Because it was found on a test sequence, the fix
+(`cost = -IoU for allowed pairs, 0 otherwise`) was judged on the tune pair only:
+
+| Tune pair | Pair count first (kept) | Total overlap |
+|---|---|---|
+| Baseline IDF1 / ID switches | 43.82 / 313 | 43.77 / 316 |
+| Camera correction IDF1 / ID switches | 46.11 / 257 | 45.91 / 256 |
+
+No gain, so it was not adopted and the test pair was not scored again.

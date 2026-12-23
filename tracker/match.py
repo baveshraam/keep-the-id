@@ -19,8 +19,10 @@ def match(track_boxes, track_cls, det_boxes, det_cls, min_iou):
     """Return (pairs, unmatched_track_indexes, unmatched_det_indexes).
 
     Cost is 1 - IoU. Pairs of different class or with too little overlap are
-    forbidden. The Hungarian solver picks the lowest TOTAL cost, not the best
-    pair first.
+    forbidden. A forbidden pair costs far more than any allowed one, so the
+    Hungarian solver first makes as MANY allowed pairs as it can, and only then
+    picks the set with the lowest total cost. It can therefore break one very
+    good pair to make two weak ones (see README, "What still fails").
     """
     pairs = []
     if len(track_boxes) and len(det_boxes):

@@ -49,6 +49,8 @@ class Tracker:
             if warp is not None:
                 t.kf.warp(warp)
 
+        self.predicted = {t.id: t.kf.box for t in self.tracks if t.id}   # for debugging
+
         # 2. match
         pairs, lost, new = match(
             np.array([t.kf.box for t in self.tracks]).reshape(-1, 4),
