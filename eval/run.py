@@ -123,7 +123,7 @@ def evaluate(data, config, cmc, seqs, name, out_dir):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--data", default=os.environ.get("MOT_DATA", str(ROOT / "data")))
+    p.add_argument("--data", default=os.environ.get("MOT_DATA") or str(ROOT / "data"))
     p.add_argument("--split", choices=SPLITS, default="tune")
     p.add_argument("--cmc", action="store_true", help="camera-motion correction on")
     for f in fields(Config):

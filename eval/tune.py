@@ -28,7 +28,7 @@ def one(job):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--data", default=os.environ.get("MOT_DATA", str(ROOT / "data")))
+    p.add_argument("--data", default=os.environ.get("MOT_DATA") or str(ROOT / "data"))
     data = p.parse_args().data
     jobs = [(data, v) for v in itertools.product(*GRID.values())]
     with ProcessPoolExecutor(12) as pool:

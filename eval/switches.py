@@ -88,7 +88,7 @@ def save(data, seq, info, event, folder):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--data", default=os.environ.get("MOT_DATA", str(ROOT / "data")))
+    p.add_argument("--data", default=os.environ.get("MOT_DATA") or str(ROOT / "data"))
     p.add_argument("--seq", default="13")
     p.add_argument("--save", nargs="*", default=[], help="frame:person pairs")
     a = p.parse_args()

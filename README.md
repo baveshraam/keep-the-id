@@ -8,7 +8,8 @@ Upload a clip of up to 20 s; get it back with a box and an ID on every person an
 docker compose up
 ```
 
-Open <http://localhost:8080>. The first start builds the image (a few minutes).
+Open <http://localhost:8080>. The first start downloads about 250 MB and builds the image:
+several minutes, longer on a slow link (7 minutes at about 1 MB/s, 25 on one slower run).
 Try `samples/street_10s.mp4`, then `samples/not_a_video.mp4`.
 
 ## API
