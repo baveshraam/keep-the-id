@@ -81,7 +81,7 @@ def save(data, seq, info, event, folder):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2)
         panels.append(image)
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"seq{seq}_frame{event['frame']}_person{event['person']}.jpg"
+    path = folder / f"frame{event['frame']}_person{event['person']}.jpg"
     cv2.imwrite(str(path), np.hstack(panels), [cv2.IMWRITE_JPEG_QUALITY, 85])
     print("wrote", path)
 

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep the ID</title>
+<link rel="icon" href="data:,">
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+  video, progress { width: 100%; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border-bottom: 1px solid #ccc; padding: .3rem .5rem; text-align: left; }
+  #message.error { color: #b00020; font-weight: 600; }
+</style>
+<h1>Keep the ID</h1>
+<p>Upload a clip of up to 20 seconds. Each person and boat gets a box and an ID.</p>
+<form id="form">
+  <label for="file">Video file</label>
+  <input type="file" id="file" accept="video/*" required>
+  <button>Track</button>
+</form>
+<p id="message" role="status" aria-live="polite"></p>
+<progress id="bar" max="1" value="0" hidden aria-label="Processing"></progress>
+<section id="result" hidden>
+  <video id="video" controls playsinline></video>
+  <table>
+    <thead><tr><th>ID</th><th>Type</th><th>First seen (s)</th><th>Last seen (s)</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+const say = (text, error = false) => { $("message").textContent = text; $("message").className = error ? "error" : ""; };
+
+async function readJson(response) {
+  const body = await response.json().catch(() => null);
+  if (response.ok && body) return body;
+  if (response.status === 413) throw new Error("The file is larger than 200 MB.");
+  throw new Error(typeof body?.detail === "string" ? body.detail : `The server answered ${response.status}. Is it still starting?`);
+}
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = event.target.querySelector("button");
+  const data = new FormData();
+  data.append("file", $("file").files[0]);
+  button.disabled = true;
+  $("result").hidden = true;
+  $("bar").hidden = false;
+  $("bar").removeAttribute("value");
+  say("Uploading…");
+  try {
+    const { job_id } = await readJson(await fetch("/track", { method: "POST", body: data }));
+    let job;
+    do {
+      await new Promise(resolve => setTimeout(resolve, 700));
+      job = await readJson(await fetch(`/track/${job_id}`));
+      if (job.status === "queued") say("Waiting for an earlier clip to finish…");
+      if (job.status === "processing") { $("bar").value = job.progress; say(`Tracking… ${Math.round(job.progress * 100)}%`); }
+    } while (job.status === "queued" || job.status === "processing");
+    if (job.status === "error") throw new Error(job.error);
+    $("video").src = job.video_url;
+    $("rows").replaceChildren(...job.tracks.map(t => {
+      const row = document.createElement("tr");
+      for (const value of [t.id, t.class, t.first_seen_s, t.last_seen_s])
+        row.insertCell().textContent = value;
+      return row;
+    }));
+    $("result").hidden = false;
+    say(job.tracks.length ? `Done. ${job.tracks.length} IDs found.` : "Done. No people or boats were found in this clip.");
+  } catch (error) {
+    say(error.message, true);
+  } finally {
+    $("bar").hidden = true;
+    button.disabled = false;
+  }
+});
+</script>
+</html>
