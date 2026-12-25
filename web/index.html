@@ -5,31 +5,77 @@
 <title>Keep the ID</title>
 <link rel="icon" href="data:,">
 <style>
-  body { font: 16px/1.5 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
-  video, progress { width: 100%; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { border-bottom: 1px solid #ccc; padding: .3rem .5rem; text-align: left; }
-  #message.error { color: #b00020; font-weight: 600; }
+  :root { --ink: #17212b; --muted: #55636f; --line: #d8dee4; --accent: #0b5c7a; --error: #a4001d; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #f5f7f8; margin: 0; }
+  main { max-width: 880px; margin: 0 auto; padding: 3rem 1.25rem; }
+  h1 { font-size: 2rem; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .75rem; }
+  p { margin: 0; }
+  .muted, th { color: var(--muted); }
+
+  form, .table { background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  form { margin-top: 1.75rem; padding: 1.25rem; }
+  label { display: block; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }
+  /* A file input accepts dropped files by itself, so a large one is the drop zone. */
+  input[type=file] { flex: 1 1 18rem; min-width: 0; padding: 1rem; border: 1px dashed #9aa7b2; border-radius: 8px; font: inherit; }
+  button, ::file-selector-button { font: inherit; border-radius: 6px; cursor: pointer; }
+  button { padding: .6rem 1.75rem; border: 0; background: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: wait; }
+  ::file-selector-button { margin-right: .75rem; padding: .35rem .75rem; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  #message { margin-top: 1rem; }
+  #message.error { color: var(--error); font-weight: 600; }
+  progress { display: block; width: 100%; height: .5rem; margin-top: .5rem; accent-color: var(--accent); }
+  [hidden] { display: none !important; }
+
+  video { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: 10px; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: .6rem 1rem; text-align: left; border-top: 1px solid var(--line); }
+  thead th { border-top: 0; font-size: .875rem; font-weight: 600; }
+  th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
+  .swatch { display: inline-block; width: .75rem; height: .75rem; margin-right: .6rem; border-radius: 3px; }
 </style>
-<h1>Keep the ID</h1>
-<p>Upload a clip of up to 20 seconds. Each person and boat gets a box and an ID.</p>
-<form id="form">
-  <label for="file">Video file</label>
-  <input type="file" id="file" accept="video/*" required>
-  <button>Track</button>
-</form>
-<p id="message" role="status" aria-live="polite"></p>
-<progress id="bar" max="1" value="0" hidden aria-label="Processing"></progress>
-<section id="result" hidden>
-  <video id="video" controls playsinline></video>
-  <table>
-    <thead><tr><th>ID</th><th>Type</th><th>First seen (s)</th><th>Last seen (s)</th></tr></thead>
-    <tbody id="rows"></tbody>
-  </table>
-</section>
+<main>
+  <h1>Keep the ID</h1>
+  <p class="muted">Each person and boat in your clip gets a box and a number that follows them.</p>
+
+  <form id="form">
+    <label for="file">Video clip</label>
+    <p class="muted" id="limits">MP4, MOV, WebM or AVI. Up to 20 seconds and 200 MB.</p>
+    <div class="row">
+      <input type="file" id="file" accept="video/*" aria-describedby="limits" required>
+      <button id="button">Track</button>
+    </div>
+  </form>
+
+  <p id="message" role="status"></p>
+  <progress id="bar" max="1" hidden aria-label="Processing"></progress>
+
+  <section id="result" hidden>
+    <h2>Tracked clip</h2>
+    <video id="video" controls playsinline></video>
+    <div id="tracks">
+      <h2>IDs</h2>
+      <div class="table">
+        <table>
+          <thead><tr><th>ID</th><th>Type</th><th>First seen</th><th>Last seen</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
 <script>
 const $ = id => document.getElementById(id);
-const say = (text, error = false) => { $("message").textContent = text; $("message").className = error ? "error" : ""; };
+
+function say(text, error = false) {
+  $("message").textContent = text;
+  $("message").className = error ? "error" : "";
+}
 
 async function readJson(response) {
   const body = await response.json().catch(() => null);
@@ -38,15 +84,34 @@ async function readJson(response) {
   throw new Error(typeof body?.detail === "string" ? body.detail : `The server answered ${response.status}. Is it still starting?`);
 }
 
+function trackRow(track) {
+  const row = document.createElement("tr");
+  for (const value of [track.id, track.class, `${track.first_seen_s.toFixed(2)} s`, `${track.last_seen_s.toFixed(2)} s`])
+    row.insertCell().textContent = value;
+  // Same colour as this ID's box in the video: draw() in service/video.py, BGR reversed to RGB.
+  const swatch = document.createElement("span");
+  swatch.className = "swatch";
+  swatch.style.background = `rgb(${[197, 137, 67].map(k => (track.id * k) % 255)})`;
+  row.cells[0].prepend(swatch);
+  return row;
+}
+
+function show({ video_url, tracks }) {
+  $("video").src = video_url;
+  $("rows").replaceChildren(...tracks.map(trackRow));
+  $("tracks").hidden = !tracks.length;
+  $("result").hidden = false;
+  say(tracks.length ? `Done. IDs found: ${tracks.length}.` : "Done. No people or boats were found in this clip.");
+}
+
 $("form").addEventListener("submit", async event => {
   event.preventDefault();
-  const button = event.target.querySelector("button");
   const data = new FormData();
   data.append("file", $("file").files[0]);
-  button.disabled = true;
+  $("button").disabled = true;
   $("result").hidden = true;
   $("bar").hidden = false;
-  $("bar").removeAttribute("value");
+  $("bar").removeAttribute("value"); // no value = "working, length unknown"
   say("Uploading…");
   try {
     const { job_id } = await readJson(await fetch("/track", { method: "POST", body: data }));
@@ -55,23 +120,18 @@ $("form").addEventListener("submit", async event => {
       await new Promise(resolve => setTimeout(resolve, 700));
       job = await readJson(await fetch(`/track/${job_id}`));
       if (job.status === "queued") say("Waiting for an earlier clip to finish…");
-      if (job.status === "processing") { $("bar").value = job.progress; say(`Tracking… ${Math.round(job.progress * 100)}%`); }
+      if (job.status === "processing") {
+        $("bar").value = job.progress;
+        say(`Tracking… ${Math.round(job.progress * 100)}%`);
+      }
     } while (job.status === "queued" || job.status === "processing");
     if (job.status === "error") throw new Error(job.error);
-    $("video").src = job.video_url;
-    $("rows").replaceChildren(...job.tracks.map(t => {
-      const row = document.createElement("tr");
-      for (const value of [t.id, t.class, t.first_seen_s, t.last_seen_s])
-        row.insertCell().textContent = value;
-      return row;
-    }));
-    $("result").hidden = false;
-    say(job.tracks.length ? `Done. ${job.tracks.length} IDs found.` : "Done. No people or boats were found in this clip.");
+    show(job);
   } catch (error) {
     say(error.message, true);
   } finally {
     $("bar").hidden = true;
-    button.disabled = false;
+    $("button").disabled = false;
   }
 });
 </script>

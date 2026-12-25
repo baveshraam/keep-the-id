@@ -32,11 +32,15 @@ def seq_dir(data, seq):
     return Path(data) / "train" / f"MOT17-{seq}-FRCNN"
 
 
-def load(data, seq):
-    """Return (seqinfo, list of (N,6) detection arrays, one per frame)."""
+def seq_info(data, seq):
     ini = configparser.ConfigParser()
     ini.read(seq_dir(data, seq) / "seqinfo.ini")
-    info = ini["Sequence"]
+    return ini["Sequence"]
+
+
+def load(data, seq):
+    """Return (seqinfo, list of (N,6) detection arrays, one per frame)."""
+    info = seq_info(data, seq)
     raw = np.loadtxt(seq_dir(data, seq) / "det" / "det.txt", delimiter=",")
     frames = []
     for f in range(1, int(info["seqLength"]) + 1):
@@ -92,7 +96,7 @@ def score(data, out_dir, name, seqs):
         **trackeval.datasets.MotChallenge2DBox.get_default_dataset_config(),
         "GT_FOLDER": str(Path(data) / "train"), "TRACKERS_FOLDER": str(out_dir),
         "TRACKERS_TO_EVAL": [name], "SKIP_SPLIT_FOL": True, "PRINT_CONFIG": False,
-        "SEQ_INFO": {n: len(load_length(data, s)) for n, s in names.items()}})
+        "SEQ_INFO": {n: int(seq_info(data, s)["seqLength"]) for n, s in names.items()}})
     metrics = [trackeval.metrics.HOTA(), trackeval.metrics.CLEAR({"PRINT_CONFIG": False}),
                trackeval.metrics.Identity({"PRINT_CONFIG": False})]
     res = evaluator.evaluate([dataset], metrics)[0]["MotChallenge2DBox"][name]
@@ -104,12 +108,6 @@ def score(data, out_dir, name, seqs):
             "IDF1": 100 * r["Identity"]["IDF1"], "MOTA": 100 * r["CLEAR"]["MOTA"],
             "IDSW": int(r["CLEAR"]["IDSW"])}
     return table
-
-
-def load_length(data, seq):
-    ini = configparser.ConfigParser()
-    ini.read(seq_dir(data, seq) / "seqinfo.ini")
-    return range(int(ini["Sequence"]["seqLength"]))
 
 
 def evaluate(data, config, cmc, seqs, name, out_dir):
